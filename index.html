@@ -1,1 +1,98 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rafique Voice Calculator</title><style>body{background:#111;color:#eee;font:17px system-ui;max-width:480px;margin:auto;padding:20px}h1{color:#e7bf65;font-size:25px}button,input,select{font:inherit;padding:13px;border:1px solid #555;border-radius:10px;background:#252525;color:white;box-sizing:border-box}input:not([type=checkbox]),select{width:100%;margin:6px 0 15px}button{cursor:pointer}nav, .keys{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.keys{grid-template-columns:repeat(4,1fr)}.gold{background:#e7bf65;color:#111;font-weight:bold}output{display:block;font-size:32px;color:#e7bf65;margin:15px 0;overflow-wrap:anywhere}small{color:#aaa}section{margin-top:20px}label{display:block}#status{min-height:24px;color:#e7bf65}</style><h1>RAFIQUE VOICE CALCULATOR</h1><nav><button onclick="tab(false)">Normal</button><button onclick="tab(true)">Jewellery</button></nav><section id="normal"><input id="expr" placeholder="5000 + 2500" inputmode="text"><button class="gold" onclick="mic(expr)">🎙 Speak</button> <button onclick="calc()">Calculate</button><output id="result">0</output><div class="keys" id="keys"></div><p id="history"></p></section><section id="jewel" hidden><label>Metal<select id="metal"><option>Gold</option><option>Silver</option></select></label><label>Rate ₹ / gram <button onclick="mic(rate)">🎙</button><input id="rate" type="number" min="0" step="any"></label><label>Weight (gram) <button onclick="mic(wt)">🎙</button><input id="wt" type="number" min="0" step="any"></label><label>Making charge % <button onclick="mic(making)">🎙</button><input id="making" type="number" min="0" step="any" value="10"></label><label><input id="gst" type="checkbox" checked> GST 3%</label><p id="breakdown"></p><output id="total">₹0</output><button class="gold" onclick="say(total.textContent)">🔊 Speak total</button></section><p id="status"></p><label>Voice language<select id="lang"><option value="hi-IN">Hindi</option><option value="en-IN">English</option></select></label><small>Voice requires browser support, microphone permission and possibly internet. Verify recognised numbers before billing.</small><script>const $=id=>document.getElementById(id);function tab(j){$('normal').hidden=j;$('jewel').hidden=!j}const fmt=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2});function say(t){if('speechSynthesis'in window){let u=new SpeechSynthesisUtterance(t);u.lang=$('lang').value;speechSynthesis.speak(u)}}function norm(s){return s.replace(/[०-९]/g,c=>'०१२३४५६७८९'.indexOf(c)).replace(/,/g,'').replace(/प्लस|जोड़|plus|add/gi,'+').replace(/माइनस|घटा|minus/gi,'-').replace(/गुणा|multiply(?: by)?|times|into/gi,'*').replace(/भाग|divide(?:d)?(?: by)?|divided by/gi,'/').replace(/प्रतिशत|परसेंट|percent/gi,'%').replace(/का|of/gi,'@').replace(/बराबर|equals/gi,'').trim()}function calc(){try{let s=norm($('expr').value).replace(/\s/g,'');s=s.replace(/(\d+(?:\.\d+)?)@(\d+(?:\.\d+)?)%/g,'($1*$2/100)').replace(/(\d+(?:\.\d+)?)%@(\d+(?:\.\d+)?)/g,'($1*$2/100)').replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');if(!/^[0-9+*/().-]+$/.test(s)||/\*\*|\/\/|\/\*/.test(s))throw 0;let n=Function('return ('+s+')')();if(!Number.isFinite(n))throw 0;$('result').textContent=fmt(n);let p=document.createElement('div');p.textContent=$('expr').value+' = '+fmt(n);$('history').prepend(p);say(String(n))}catch(e){$('result').textContent='Check input'}}for(let k of ['7','8','9','/','4','5','6','*','1','2','3','-','0','.','%','+','C','⌫','(',')','=']){let b=document.createElement('button');b.textContent=k;b.onclick=()=>{let e=$('expr');if(k==='=')calc();else if(k==='C')e.value='';else if(k==='⌫')e.value=e.value.slice(0,-1);else e.value+=k};$('keys').append(b)}function update(){let r=+$('rate').value,w=+$('wt').value,m=+$('making').value;if([r,w,m].some(n=>n<0||!Number.isFinite(n))){$('total').textContent='Check input';return}let v=r*w,a=v*m/100,g=$('gst').checked?(v+a)*.03:0;$('breakdown').textContent='Metal ₹'+fmt(v)+' | Making ₹'+fmt(a)+' | GST ₹'+fmt(g);$('total').textContent='₹'+fmt(v+a+g)}for(let id of ['rate','wt','making','gst'])$(id).addEventListener('input',update);function mic(el){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$('status').textContent='Voice unavailable in this browser. Try Chrome or manual input.';return}let r=new R();r.lang=$('lang').value;r.onresult=e=>{let t=norm(e.results[0][0].transcript);$('status').textContent='Heard: '+t;if(el.type==='number'){let n=Number(t);if(Number.isFinite(n)&&t!==''){el.value=n;update()}else $('status').textContent+=' — enter number manually'}else{el.value=t}};r.onerror=e=>$('status').textContent='Microphone: '+e.error;r.onend=()=>{};try{r.start();$('status').textContent='Listening…'}catch(e){$('status').textContent='Microphone unavailable'}}update();</script></html>
+
+<script>
+let weights = [];
+let listening = false;
+let recognition;
+
+const panel = document.createElement("section");
+panel.innerHTML = `
+<h2>Auto Weight Plus</h2>
+<input id="autoWeight" inputmode="decimal"
+placeholder="Enter weight">
+<button onclick="manualAdd()">Add</button>
+<button class="gold" onclick="startAuto()">🎙 Start Voice</button>
+<button onclick="stopAuto()">Stop</button>
+<output id="autoTotal">0.000 gm</output>
+<p id="autoHistory"></p>
+<button onclick="weights.pop();showTotal()">Undo</button>
+<button onclick="stopAuto();weights=[];showTotal()">Reset</button>
+`;
+document.getElementById("normal").prepend(panel);
+
+function showTotal(){
+ let sum=weights.reduce((a,b)=>a+b,0)/1000;
+ document.getElementById("autoTotal").textContent=
+ sum.toFixed(3)+" gm";
+ document.getElementById("autoHistory").textContent=
+ weights.map(n=>(n/1000).toFixed(3)).join(" + ");
+ document.getElementById("wt").value=sum.toFixed(3);
+ update();
+}
+
+function addWeight(t){
+ t=t.replace(/[०-९]/g,c=>"०१२३४५६७८९".indexOf(c))
+ .replace(/\s*(point|पॉइंट|दशमलव)\s*/gi,".").trim();
+ if(!/^\d+(\.\d{1,3})?([\s,+]+\d+(\.\d{1,3})?)*$/.test(t)){
+ document.getElementById("status").textContent="Check: "+t;
+ return false;
+ }
+ let nums=t.split(/[\s,+]+/).map(n=>Math.round(Number(n)*1000));
+ if(nums.some(n=>!Number.isSafeInteger(n)||n<=0))return false;
+ weights.push(...nums);
+ showTotal();
+ document.getElementById("status").textContent="Added: "+t;
+ return true;
+}
+
+function manualAdd(){
+ let el=document.getElementById("autoWeight");
+ if(addWeight(el.value))el.value="";
+ el.focus();
+}
+
+document.getElementById("autoWeight")
+.addEventListener("keydown",e=>{
+ if(e.key==="Enter")manualAdd();
+});
+
+function startAuto(){
+ if(listening)return;
+ let R=window.SpeechRecognition||
+ window.webkitSpeechRecognition;
+ if(!R){alert("Open in Chrome");return;}
+ recognition=new R();
+ recognition.lang=document.getElementById("lang").value;
+ recognition.continuous=true;
+ recognition.interimResults=false;
+ listening=true;
+ recognition.onresult=e=>{
+ for(let i=e.resultIndex;i<e.results.length;i++){
+ if(e.results[i].isFinal)
+ addWeight(e.results[i][0].transcript);
+ }
+ };
+ recognition.onerror=e=>{
+ if(e.error!=="no-speech"){
+ listening=false;
+ document.getElementById("status").textContent=e.error;
+ }
+ };
+ recognition.onend=()=>{
+ if(listening){
+ try{recognition.start();}
+ catch(e){listening=false;}
+ }
+ };
+ try{
+ recognition.start();
+ document.getElementById("status").textContent="Listening...";
+ }catch(e){listening=false;}
+}
+
+function stopAuto(){
+ listening=false;
+ if(recognition)recognition.stop();
+ document.getElementById("status").textContent="Stopped";
+}
+</script>
